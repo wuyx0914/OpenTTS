@@ -2,7 +2,7 @@
 
 开源 Android **完全离线**的语音克隆 TTS：用 3–10 秒参考音频在本机克隆一个音色，再用它朗读任意文字。只使用开源上游组件，音频不出设备。
 
-版本 0.5.1 · [更新日志](CHANGELOG.md) · [代理协作约定](AGENTS.md) · 源码 <https://github.com/wuyx0914/OpenTTS>
+版本 0.6.0 · [更新日志](CHANGELOG.md) · [代理协作约定](AGENTS.md) · 源码 <https://github.com/wuyx0914/OpenTTS>
 
 - 最低 Android 7.0（API 24），targetSdk 36；界面语言仅简体中文
 - APK 约 8 MB。模型和推理运行库不打包，首次使用时在线下载或本地导入

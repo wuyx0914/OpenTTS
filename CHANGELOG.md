@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+暂无。
+
+## [0.6.0] - 2027-01-01
+
 ### 新增
 
 - 创建音色支持视频文件（mp4 / mkv / webm 等）：选择器放开 `video/*`，解码器取容器里的第一条音轨。视频容器只保留前 5 分钟音轨，超出时提示。
@@ -43,5 +47,6 @@
 - 「默认引擎」永远显示未设为默认：改读 `Settings.Secure.TTS_DEFAULT_SYNTH` 并监听该键变化；内置分组的显示名由代码固定，不依赖存储的 name。
 - 系统 TTS：`onGetVoices` 返回的 `features` 为 null 会让系统 TTS 设置页崩溃；`callback.start()` 的第三个参数是声道数（应为 1），传错会导致设为默认后无声。
 
-[Unreleased]: https://github.com/wuyx0914/OpenTTS/compare/55bfb7b...HEAD
+[Unreleased]: https://github.com/wuyx0914/OpenTTS/compare/2dafc1b...HEAD
+[0.6.0]: https://github.com/wuyx0914/OpenTTS/compare/55bfb7b...2dafc1b
 [0.5.1]: https://github.com/wuyx0914/OpenTTS/commit/55bfb7b
