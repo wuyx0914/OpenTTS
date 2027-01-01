@@ -1,0 +1,40 @@
+# Publishes the offline model pack: what「模型管理」downloads, fetched from upstream, verified against the
+# Kotlin sources and attached to a GitHub Release tagged model-<date>. It never becomes the Latest release.
+name: Model pack
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["model-*"]
+
+permissions:
+  contents: write # creating the tag and the Release
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag
+        id: tag
+        # A manual run is dated today (Asia/Shanghai); a pushed tag keeps its own name.
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/model-* ]]; then name="$GITHUB_REF_NAME"; else name="model-$(TZ=Asia/Shanghai date +%F)"; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "date=${name#model-}" >> "$GITHUB_OUTPUT"
+
+      # Upstream hosts are faster than the China mirrors from a GitHub runner.
+      - name: Fetch, verify and pack
+        run: python3 scripts/model-release.py --out dist --notes dist-notes.md --prefer-direct
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          name: OpenTTS 模型包 ${{ steps.tag.outputs.date }}
+          files: dist/*
+          body_path: dist-notes.md
+          make_latest: "false"

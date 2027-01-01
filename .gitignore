@@ -10,3 +10,5 @@ captures/
 app/libs/*.aar
 .kotlin/
 third_party/pokka/pokka-jni/target/
+dist/
+dist-notes.md

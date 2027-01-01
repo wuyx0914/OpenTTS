@@ -178,6 +178,15 @@ gh secret set KEY_ALIAS -b opentts
 gh secret set KEY_PASSWORD -b '<口令>'
 ```
 
+### 模型包：GitHub Actions 自动发布
+
+[Model pack 工作流](https://github.com/wuyx0914/OpenTTS/actions/workflows/models.yml)把「模型管理」里 4 个可下载项（推理运行库 + 3 个语音模型）抓到一起，发成一个 GitHub Release：附件带 SHA-256，说明里写明每个文件导入到哪张卡片，供在线下载慢的用户手动导入。
+
+- 触发：Actions → Model pack → Run workflow，标签是 `model-<当天日期>`（如 `model-2027-01-01`）；或者推送一个 `model-*` 标签。同一天重复运行会更新同一个 Release。
+- 做法：`scripts/model-release.py` 直接读 `ModelManager.kt` / `RuntimeLoader.kt` 里的下载地址、大小和 SHA-256，按应用在线下载的同一套来源抓取并校验；Pokka Mini 上游是 Hugging Face 目录，逐个文件核对哈希后打成 zip。任何一项对不上就失败，不会发出坏包。
+- 标签约定：模型用 `model-*`，应用用 `vX.Y.Z`，互不触发；模型包不会被标成 Latest。
+- 本地也能跑：`python3 scripts/model-release.py --out dist --notes dist-notes.md`（默认先走国内镜像，加 `--prefer-direct` 先走上游）。
+
 ### 体积策略：大文件一律不进 APK
 
 | 组件 | 大小 | 处理 |
