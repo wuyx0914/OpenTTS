@@ -1,0 +1,26 @@
+[package]
+name = "pokka-jni"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "JNI bridge exposing bgub/pokka's pure-Rust TTS runtime (pokka-core) to OpenTTS on Android"
+publish = false
+
+[lib]
+name = "pokka_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+pokka-core = { path = "../pokka-core" }
+jni = "0.21"
+
+[features]
+# GPU inference through wgpu (Vulkan on Android). Experimental; CPU is the default.
+gpu = ["pokka-core/wgpu-gpu"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+# unwind is required so a Rust panic inside synthesis can be caught and surfaced as a Java exception
+panic = "unwind"

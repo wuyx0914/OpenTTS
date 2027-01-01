@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: the waveform mark inside the 66 dp safe zone (centre 21–87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FF8A4C"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M30,46 L30,62 M40,40 L40,68 M50,48 L50,60 M60,34 L60,74 M70,44 L70,64 M80,38 L80,70" />
+</vector>
