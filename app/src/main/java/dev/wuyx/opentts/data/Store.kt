@@ -21,7 +21,7 @@ class Store(private val root: File) {
 
     private val _voices = MutableStateFlow(load(voicesFile, emptyList<VoiceProfile>()))
     val voices: StateFlow<List<VoiceProfile>> = _voices
-    private val _groups = MutableStateFlow(load(groupsFile, listOf(defaultGroup())))
+    private val _groups = MutableStateFlow(withBuiltIn(load(groupsFile, emptyList<VoiceGroup>())))
     val groups: StateFlow<List<VoiceGroup>> = _groups
     private val _rules = MutableStateFlow(load(rulesFile, emptyList<Rule>()))
     val rules: StateFlow<List<Rule>> = _rules
@@ -75,6 +75,7 @@ class Store(private val root: File) {
     // ---- groups --------------------------------------------------------------------------------------------
 
     fun saveGroup(group: VoiceGroup) {
+        if (group.id == VoiceProfile.DEFAULT_GROUP) return
         _groups.value = _groups.value.filter { it.id != group.id } + group
         persist(_groups.value, groupsFile)
     }
@@ -118,7 +119,7 @@ class Store(private val root: File) {
             val keep = bundle.voices.map { it.id }.toSet()
             _voices.value.filter { it.id !in keep }.forEach { File(root, "voices/${it.id}").deleteRecursively() }
             _voices.value = bundle.voices
-            _groups.value = if (bundle.groups.isEmpty()) listOf(defaultGroup()) else bundle.groups
+            _groups.value = withBuiltIn(bundle.groups)
             persist(_voices.value, voicesFile); persist(_groups.value, groupsFile)
         }
         return bundle.voices.size
@@ -127,6 +128,9 @@ class Store(private val root: File) {
     // ---- helpers -------------------------------------------------------------------------------------------
 
     private fun defaultGroup() = VoiceGroup(VoiceProfile.DEFAULT_GROUP, VoiceProfile.DEFAULT_GROUP_NAME, builtIn = true)
+
+    /** The built-in group is code-owned: always present and first, whatever groups.json or a voice pack says. */
+    private fun withBuiltIn(groups: List<VoiceGroup>) = listOf(defaultGroup()) + groups.filter { it.id != VoiceProfile.DEFAULT_GROUP }
 
     private inline fun <reified T> load(file: File, default: T): T =
         try {

@@ -14,7 +14,8 @@ object Backup {
 
     fun exportVoicePack(store: Store, out: File) {
         val voices = store.voices.value
-        val bundle = BackupBundle(voices = voices, groups = store.groups.value.filter { g -> voices.any { it.groupId == g.id } })
+        // User groups travel only with their voices; the built-in group always does, so a replace-import keeps the "all" tab.
+        val bundle = BackupBundle(voices = voices, groups = store.groups.value.filter { g -> g.builtIn || voices.any { it.groupId == g.id } })
         writeZip(out, bundle, store, voices.map { it.id })
     }
 

@@ -50,6 +50,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -108,6 +109,7 @@ fun HomeScreen(vm: MainViewModel, onEdit: (String) -> Unit, onSettings: () -> Un
     var selectedGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var deleteFor by remember { mutableStateOf<VoiceProfile?>(null) }
+    var deleteGroupFor by remember { mutableStateOf<VoiceGroup?>(null) }
     var moveFor by remember { mutableStateOf<VoiceProfile?>(null) }
     var newGroupOpen by remember { mutableStateOf(false) }
     var ioSheetOpen by remember { mutableStateOf(false) }
@@ -181,7 +183,7 @@ fun HomeScreen(vm: MainViewModel, onEdit: (String) -> Unit, onSettings: () -> Un
                 if (voices.isNotEmpty() && !selecting) {
                     item {
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            items(groups, key = { it.id }) { g -> GroupTab(g.displayName, selected = group?.id == g.id) { selectedGroup = g.id } }
+                            items(groups, key = { it.id }) { g -> GroupTab(g.displayName, selected = group?.id == g.id, onLongClick = if (g.builtIn) null else ({ deleteGroupFor = g })) { selectedGroup = g.id } }
                             item { IconButton(onClick = { newGroupOpen = true }) { Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_new_group), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
                         }
                         Row(Modifier.fillMaxWidth().padding(start = ScreenPadding + 4.dp, end = ScreenPadding, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -253,6 +255,13 @@ fun HomeScreen(vm: MainViewModel, onEdit: (String) -> Unit, onSettings: () -> Un
                 dismiss = stringResource(R.string.action_cancel),
             )
         }
+        deleteGroupFor?.let { g ->
+            ConfirmDialog(
+                title = stringResource(R.string.home_delete_group_title, g.name), body = stringResource(R.string.home_delete_group_body, voices.count { it.groupId == g.id }),
+                confirm = stringResource(R.string.action_delete), onConfirm = { vm.deleteGroup(g.id); selectedGroup = null; deleteGroupFor = null }, onDismiss = { deleteGroupFor = null },
+                dismiss = stringResource(R.string.action_cancel),
+            )
+        }
         moveFor?.let { v ->
             PickerDialog(
                 title = stringResource(R.string.home_move_to_group), options = groups, selected = groups.firstOrNull { it.id == v.groupId },
@@ -293,13 +302,15 @@ fun HomeScreen(vm: MainViewModel, onEdit: (String) -> Unit, onSettings: () -> Un
     }
 }
 
-/** A text tab with a short accent underline: the group filter for the list. */
+/** A text tab with a short accent underline: the group filter for the list. Long-press offers to delete a user group. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun GroupTab(label: String, selected: Boolean, onClick: () -> Unit) {
+fun GroupTab(label: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     // The label is centred in the 48 dp row like the "+" button next to it; the underline is pinned to the bottom.
+    val click = if (onLongClick == null) Modifier.clickable(onClick = onClick) else Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
     Box(
-        Modifier.clip(ControlShape).clickable(onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+        Modifier.clip(ControlShape).then(click).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp)
             .semantics { role = Role.Tab; this.selected = selected },
         contentAlignment = Alignment.Center,
     ) {
@@ -324,6 +335,16 @@ private fun ActionTile(icon: ImageVector, label: String, enabled: Boolean, destr
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
     }
+}
+
+/** A 40 dp outlined circle in a 48 dp touch target: the play and more buttons of a voice row share it so they stay one size. */
+@Composable
+private fun CircleButton(icon: ImageVector, label: String, tint: Color, border: Color, onClick: () -> Unit, playing: Boolean = false) {
+    Box(
+        Modifier.minimumInteractiveComponentSize().size(40.dp).clip(CircleShape).border(1.dp, border, CircleShape)
+            .clickable(onClick = onClick, role = Role.Button).semantics { stateDescription = if (playing) "playing" else "" },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp)) }
 }
 
 /**
@@ -354,7 +375,7 @@ fun VoiceRow(
         Row(
             Modifier.fillMaxWidth().heightIn(min = 76.dp).then(click)
                 .semantics(mergeDescendants = true) { if (isDefault && !selecting) stateDescription = defaultState }
-                .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selecting) {
@@ -377,16 +398,13 @@ fun VoiceRow(
                 }
             }
             if (!selecting) {
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).border(1.dp, if (playing) scheme.primary else scheme.outline, CircleShape)
-                        .clickable(onClick = onPlay, role = Role.Button).semantics { stateDescription = if (playing) "playing" else "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(if (playing) AppIcons.Stop else Icons.Default.PlayArrow, contentDescription = stringResource(if (playing) R.string.home_stop_preview else R.string.home_preview, voice.name), tint = scheme.primary, modifier = Modifier.size(26.dp))
-                }
+                Spacer(Modifier.width(4.dp))
+                CircleButton(
+                    if (playing) AppIcons.Stop else Icons.Default.PlayArrow, stringResource(if (playing) R.string.home_stop_preview else R.string.home_preview, voice.name),
+                    tint = scheme.primary, border = if (playing) scheme.primary else scheme.outline, onClick = onPlay, playing = playing,
+                )
                 Box {
-                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.home_more_options), tint = scheme.onSurfaceVariant) }
+                    CircleButton(Icons.Default.MoreVert, stringResource(R.string.home_more_options), tint = scheme.onSurfaceVariant, border = scheme.outline, onClick = { menuOpen = true })
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.action_edit)) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menuOpen = false; onEdit() })
                         onMove?.let { act -> DropdownMenuItem(text = { Text(stringResource(R.string.home_move_to_group)) }, leadingIcon = { Icon(AppIcons.Folder, null) }, onClick = { menuOpen = false; act() }) }
