@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -14,10 +15,29 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "dev.wuyx.opentts"
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+    }
+
+    // Release APKs carry the project's release key. CI reads it from the OPENTTS_KEYSTORE_* environment
+    // variables (repo secrets); a local build reads the same four values from the gitignored local.properties
+    // (opentts.storeFile / storePassword / keyAlias / keyPassword). With neither the APK gets the debug key,
+    // which is fine for a dev install but is not an official build.
+    val localProps = rootProject.file("local.properties").takeIf { it.isFile }?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
+    fun signingValue(env: String, prop: String): String? = System.getenv(env) ?: localProps?.getProperty(prop)
+    val releaseKeystore = signingValue("OPENTTS_KEYSTORE_FILE", "opentts.storeFile")?.let(::file)?.takeIf { it.isFile }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = signingValue("OPENTTS_KEYSTORE_PASSWORD", "opentts.storePassword")
+                keyAlias = signingValue("OPENTTS_KEY_ALIAS", "opentts.keyAlias")
+                keyPassword = signingValue("OPENTTS_KEY_PASSWORD", "opentts.keyPassword")
+            }
         }
     }
 
@@ -26,8 +46,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the local debug key so the release APK is directly installable.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 

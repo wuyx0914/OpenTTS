@@ -1,0 +1,83 @@
+# Builds the release APK on GitHub. A push of a vX.Y.Z tag also publishes it as a GitHub Release;
+# a manual run only uploads the APK as a workflow artifact.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # creating the Release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Check version
+        id: ver
+        # A tag must be the version inside the APK; the release notes are that version's CHANGELOG section.
+        run: |
+          v=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "${GITHUB_REF_NAME#v}" == "$v" ]] || { echo "::error::$GITHUB_REF_NAME does not match versionName $v in app/build.gradle.kts"; exit 1; }
+            awk '/^## \['"$v"'\]/{f=1; next} /^## \[/{f=0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      # RNNoise is compiled from source, so the NDK and CMake versions from the README must be present.
+      - name: Android SDK packages
+        run: |
+          SDKM="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+
+      - run: scripts/get-aar.sh
+
+      # The release key lives only in the repo secrets, so every official build shares one signature. A manual
+      # run without it gets the runner's throwaway debug key (fine for a test install, never for publishing).
+      - name: Decode signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          OPENTTS_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "::error::KEYSTORE_BASE64 secret is required to publish a release"; exit 1; fi
+            echo "No KEYSTORE_BASE64 secret: signing with the runner's debug key, which cannot be installed over another build."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$OPENTTS_KEYSTORE_FILE"
+
+      - name: Build
+        env:
+          OPENTTS_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          OPENTTS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          OPENTTS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          OPENTTS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk "OpenTTS-${{ steps.ver.outputs.version }}.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenTTS-${{ steps.ver.outputs.version }}
+          path: OpenTTS-*.apk
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: OpenTTS ${{ steps.ver.outputs.version }}
+          files: OpenTTS-${{ steps.ver.outputs.version }}.apk
+          body_path: ${{ runner.temp }}/notes.md
+          generate_release_notes: true

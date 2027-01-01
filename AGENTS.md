@@ -15,7 +15,7 @@ Guidance for coding agents working in this repository.
 
 - Use JDK 21. One-time setup: `scripts/get-aar.sh` (compile-only sherpa-onnx AAR into `app/libs/`, gitignored) and, only when `app/src/main/jniLibs/arm64-v8a/libpokka_jni.so` is missing, `scripts/build-pokka.sh` (rustup + cargo-ndk + NDK).
 - Handoff check: `./gradlew :app:assembleRelease` (R8 + resource shrinking; RNNoise is built through CMake, so the NDK and CMake 3.22.1 are required). For a Kotlin-only loop use `./gradlew :app:compileReleaseKotlin`.
-- There is no unit test suite (`app/src/test` does not exist) and no CI. Do not add test scaffolding for a narrow change. Verification is manual on an emulator / device; the README section "验证状态" records what has and has not been exercised. Update it when you verify something, and do not call a change verified when it only compiled.
+- There is no unit test suite (`app/src/test` does not exist); the only CI is the release workflow (`.github/workflows/release.yml`: builds on manual runs, publishes a GitHub Release on `vX.Y.Z` tags). Do not add test scaffolding for a narrow change. Verification is manual on an emulator / device; the README section "验证状态" records what has and has not been exercised. Update it when you verify something, and do not call a change verified when it only compiled.
 - Never edit `app/libs/*.aar`, `app/src/main/jniLibs/*.so`, `third_party/pokka/pokka-jni/target/`, `.gradle/`, `build/`, `.cxx/`.
 
 ## Audio Rules
@@ -68,9 +68,10 @@ Guidance for coding agents working in this repository.
 | Data model / persistence | `data/Models.kt`, `data/Store.kt`, `data/Settings.kt` | Defaults keep old files decodable |
 | System TTS integration | `systemtts/OpenTtsService.kt`, `res/xml/tts_engine.xml` | Guarded by `BIND_TEXT_TO_SPEECH` |
 | Screenshots | `docs/ui-reference/v2/` | Update after visual changes |
+| Release build / CI | `.github/workflows/release.yml` | Tag `vX.Y.Z` must equal `versionName`; the release key comes from the `OPENTTS_KEYSTORE_*` env vars (repo secrets) or the gitignored `local.properties` (`opentts.*`), else the debug key, which is not an official build |
 
 ## Change Hygiene
 
 - Start with `git status --short` and preserve unrelated user changes. Do not commit, push, or create branches / worktrees unless asked.
 - Keep changes scoped; match the surrounding compact Kotlin style (multi-statement lines are common) and keep comments to a one-line "why".
-- User-visible behaviour changes go into `CHANGELOG.md` under `[Unreleased]`, and the README feature / HTTP tables must stay true to the code. Bump `versionCode` and `versionName` in `app/build.gradle.kts` only when preparing a release, and move `[Unreleased]` under that version.
+- User-visible behaviour changes go into `CHANGELOG.md` under `[Unreleased]`, and the README feature / HTTP tables must stay true to the code. Bump `versionCode` and `versionName` in `app/build.gradle.kts` only when preparing a release, and move `[Unreleased]` under that version; pushing the matching `vX.Y.Z` tag then builds and publishes it.

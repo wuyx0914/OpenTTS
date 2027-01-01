@@ -6,14 +6,20 @@
 
 ## [Unreleased]
 
+暂无。
+
+## [0.7.0] - 2027-01-01
+
 ### 新增
 
 - 音色页长按分组芯片可删除该分组：组内音色移到「未分组」，音色本身不删；内置的「所有 / 未分组」不可删除。
 - 发音规则页右上角新增「使用说明」：规则如何生效、正则与替换的写法，以及 9 条常见示例（整词匹配、转义、多选一、分组引用、删除、环视、行首、数量词等），点一条即添加为规则。
+- GitHub Actions：推送 `vX.Y.Z` 标签自动在 GitHub 上编译并发布 Release（附件 `OpenTTS-X.Y.Z.apk`，说明取自 CHANGELOG 对应小节）；工作流也可手动运行，只产出构建产物。
 
 ### 变更
 
 - 音色列表每行的试听与更多按钮改为同样大小的 40dp 描边圆钮：试听按钮缩小，更多按钮放大并加描边。
+- 发布包改为正式签名：使用专用的 release key，不再是 debug key。0.7.0 不能覆盖安装 0.6.0 及更早的版本——升级前先在应用里导出音色包和发音规则，卸载旧版后再安装；模型需要重新下载。
 
 ### 修复
 
@@ -59,6 +65,7 @@
 - 「默认引擎」永远显示未设为默认：改读 `Settings.Secure.TTS_DEFAULT_SYNTH` 并监听该键变化；内置分组的显示名由代码固定，不依赖存储的 name。
 - 系统 TTS：`onGetVoices` 返回的 `features` 为 null 会让系统 TTS 设置页崩溃；`callback.start()` 的第三个参数是声道数（应为 1），传错会导致设为默认后无声。
 
-[Unreleased]: https://github.com/wuyx0914/OpenTTS/compare/2dafc1b...HEAD
+[Unreleased]: https://github.com/wuyx0914/OpenTTS/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/wuyx0914/OpenTTS/compare/2fc2915...v0.7.0
 [0.6.0]: https://github.com/wuyx0914/OpenTTS/compare/55bfb7b...2dafc1b
 [0.5.1]: https://github.com/wuyx0914/OpenTTS/commit/55bfb7b

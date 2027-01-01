@@ -2,7 +2,7 @@
 
 开源 Android **完全离线**的语音克隆 TTS：用 3–10 秒参考音频在本机克隆一个音色，再用它朗读任意文字。只使用开源上游组件，音频不出设备。
 
-版本 0.6.0 · [更新日志](CHANGELOG.md) · [代理协作约定](AGENTS.md) · 源码 <https://github.com/wuyx0914/OpenTTS>
+版本 0.7.0 · [更新日志](CHANGELOG.md) · [代理协作约定](AGENTS.md) · 源码 <https://github.com/wuyx0914/OpenTTS>
 
 - 最低 Android 7.0（API 24），targetSdk 36；界面语言仅简体中文
 - APK 约 8 MB。模型和推理运行库不打包，首次使用时在线下载或本地导入
@@ -152,7 +152,31 @@ export JAVA_HOME=~/.sdkman/candidates/java/jdk-21.0.13+9/Contents/Home
 ./gradlew :app:assembleRelease
 ```
 
-产物 `app/build/outputs/apk/release/app-release.apk`，约 8 MB：R8 混淆 + 资源裁剪，用本机 debug keystore 签名，可直接安装。只改 Kotlin 时用 `./gradlew :app:compileReleaseKotlin` 更快地查编译。
+产物 `app/build/outputs/apk/release/app-release.apk`，约 8 MB：R8 混淆 + 资源裁剪，带正式签名（release key 的配置见下面「发布」一节；没配 key 时退回 debug key，那种包只供开发自测）。只改 Kotlin 时用 `./gradlew :app:compileReleaseKotlin` 更快地查编译。
+
+### 发布：GitHub Actions 编译并发 Release
+
+推送 `vX.Y.Z` 标签会触发 [Release 工作流](https://github.com/wuyx0914/OpenTTS/actions/workflows/release.yml)：在 GitHub 上编译 release 包并发成 GitHub Release，附件为 `OpenTTS-X.Y.Z.apk`，说明取自 CHANGELOG 里该版本的小节，后面附自动生成的提交列表。
+
+1. 升 `app/build.gradle.kts` 的 `versionCode` / `versionName`，把 CHANGELOG 的 `[Unreleased]` 转成该版本小节，提交。
+2. `git tag vX.Y.Z && git push origin vX.Y.Z`。标签必须等于 `versionName`，否则工作流直接失败。
+3. 只编译不发布：Actions → Release → Run workflow（或 `gh workflow run release.yml`），APK 在该次运行的 Artifacts 里。
+
+签名用专用的 release key（`~/.android/opentts-release.jks`，别名 `opentts`），和 debug key 不是同一把：从 0.7.0 起不能覆盖安装 0.6.0 及更早的包，升级前先在应用里导出音色包和发音规则，卸载旧版再装。key 只存在仓库 secrets 和本机两处，**keystore 文件和口令务必另行备份，丢了就再也发不出能覆盖升级的版本**。
+
+```bash
+# 首次生成 release key（已经生成过就不要再执行）
+keytool -genkeypair -keystore ~/.android/opentts-release.jks -storetype PKCS12 -alias opentts \
+  -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10950 -dname "CN=OpenTTS, O=OpenTTS, C=CN"
+# 本地构建：把四个值写进 gitignored 的 local.properties
+#   opentts.storeFile=/Users/<you>/.android/opentts-release.jks
+#   opentts.storePassword=…   opentts.keyAlias=opentts   opentts.keyPassword=…
+# CI 构建：同样四个值写进仓库 secrets
+gh secret set KEYSTORE_BASE64 < <(base64 < ~/.android/opentts-release.jks | tr -d '\n')
+gh secret set KEYSTORE_PASSWORD -b '<口令>'
+gh secret set KEY_ALIAS -b opentts
+gh secret set KEY_PASSWORD -b '<口令>'
+```
 
 ### 体积策略：大文件一律不进 APK
 
