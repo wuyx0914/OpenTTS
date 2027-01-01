@@ -1,14 +1,21 @@
 package dev.wuyx.opentts.ui
 
 import android.app.Application
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.provider.Settings as SystemSettings
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.wuyx.opentts.App
@@ -36,6 +43,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -172,17 +182,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Copies a picked audio file next to the profile and decodes it for the waveform. */
+    /** Copies a picked clip (audio or video) to cache, then keeps only its audio as the profile's `original.wav`. */
     suspend fun importAudio(profileId: String, uri: Uri): Pair<File, Pcm>? = withContext(Dispatchers.IO) {
-        val resolver = getApplication<Application>().contentResolver
-        val name = uri.lastPathSegment?.substringAfterLast('/')?.let { File(it).name } ?: "ref"
-        val ext = name.substringAfterLast('.', "wav").lowercase().take(8)
-        val target = File(store.voiceDir(profileId), "original.$ext")
-        runCatching {
-            resolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
-            val pcm = synth.refProcessor.decode(target) ?: return@runCatching null
-            target to pcm
-        }.getOrNull()
+        val tmp = File(getApplication<Application>().cacheDir, "import")
+        try {
+            runCatching {
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                synth.refProcessor.import(tmp, store.voiceDir(profileId))
+            }.getOrNull()
+        } finally { tmp.delete() }
     }
 
     class Processed(val mode: String, val sourceRate: Int, val durationSec: Float)
@@ -356,7 +364,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- misc ----------------------------------------------------------------------------------------------
 
-    class BenchResult(val rtf: Float, val audioSec: Float, val elapsedMs: Long)
+    class BenchResult(val rtf: Float, val audioSec: Float, val elapsedMs: Long, val pcm: Pcm?)
 
     suspend fun benchmark(text: String, voiceKey: String, play: Boolean): BenchResult {
         // Warm up the on-device engine so the measured time is synthesis only, not model loading.
@@ -374,8 +382,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sec = audio.durationSec
         val rtf = elapsed / 1000f / maxOf(sec, 0.01f)
         settings.lastRtf = rtf; lastRtf.value = rtf
-        if (play) audio.pcm?.let { audition.play(it) }
-        return BenchResult(rtf, sec, elapsed)
+        if (play) audio.pcm.let { audition.play(it) }
+        return BenchResult(rtf, sec, elapsed, audio.pcm)
+    }
+
+    // ---- audition export -----------------------------------------------------------------------------------
+
+    /** Android 9 and below still gate the public Downloads folder behind a runtime permission. */
+    fun needsSavePermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(getApplication<Application>(), Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+
+    /** Writes an audition to 下载/OpenTTS/<voice>-<time>.wav and returns its path. Throws on failure. */
+    suspend fun saveAudition(pcm: Pcm, voice: String): String = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val name = voice.replace(UNSAFE_NAME, "_").ifBlank { "voice" } + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".wav"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val row = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/OpenTTS")
+            }
+            val uri = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, row) ?: throw IOException("无法在下载目录创建文件")
+            app.contentResolver.openOutputStream(uri)?.use { it.write(Wav.encode(pcm)) } ?: throw IOException("无法写入下载目录")
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "OpenTTS")
+            dir.mkdirs()
+            File(dir, name).writeBytes(Wav.encode(pcm))
+        }
+        "${Environment.DIRECTORY_DOWNLOADS}/OpenTTS/$name"
     }
 
     fun clearCache() {
@@ -404,6 +439,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Characters a Downloads filename must not carry (the voice name is user-typed). */
+        private val UNSAFE_NAME = Regex("[/\\\\:*?\"<>|]")
         fun formatBytes(bytes: Long): String = when {
             bytes >= 1L shl 30 -> String.format(Locale.US, "%.1f GB", bytes / 1e9)
             bytes >= 1L shl 20 -> String.format(Locale.US, "%.0f MB", bytes / 1048576.0)

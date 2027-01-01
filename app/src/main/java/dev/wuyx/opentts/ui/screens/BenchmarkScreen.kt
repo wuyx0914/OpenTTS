@@ -1,5 +1,8 @@
 package dev.wuyx.opentts.ui.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.wuyx.opentts.R
 import dev.wuyx.opentts.engine.EngineMode
+import dev.wuyx.opentts.engine.Pcm
 import dev.wuyx.opentts.ui.MainViewModel
 import dev.wuyx.opentts.ui.icons.AppIcons
 import dev.wuyx.opentts.ui.theme.MonoLarge
@@ -74,6 +79,8 @@ fun BenchmarkScreen(vm: MainViewModel) {
     var rtf by remember { mutableStateOf<Float?>(null) }
     var genMs by remember { mutableStateOf<Long?>(null) }
     var audioSec by remember { mutableStateOf<Float?>(null) }
+    var lastPcm by remember { mutableStateOf<Pcm?>(null) }
+    var lastVoice by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var voicePicker by remember { mutableStateOf(false) }
     var samplesPicker by remember { mutableStateOf(false) }
@@ -84,6 +91,17 @@ fun BenchmarkScreen(vm: MainViewModel) {
     fun label(v: dev.wuyx.opentts.data.VoiceProfile) = "［" + (vm.group(v.groupId)?.membershipName ?: v.groupId) + "］" + v.name
     val ready = vm.synth.anyEngineAvailable
     val rtfShown = rtf ?: lastRtf.takeIf { it >= 0 }
+    fun save() {
+        val pcm = lastPcm ?: return
+        scope.launch {
+            runCatching { vm.saveAudition(pcm, lastVoice) }
+                .onSuccess { vm.showMessage(vm.getMessage(R.string.bench_saved, it)) }
+                .onFailure { vm.showMessage(vm.getMessage(R.string.bench_save_failed, it.message ?: "")) }
+        }
+    }
+    val savePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) save() else vm.showMessage(vm.getMessage(R.string.bench_save_permission))
+    }
 
     Column(Modifier.fillMaxSize()) {
         AppTopBar(title = stringResource(R.string.tab_lab))
@@ -136,8 +154,8 @@ fun BenchmarkScreen(vm: MainViewModel) {
                                 running = true
                                 scope.launch {
                                     try {
-                                        val r = vm.benchmark(text, v.key, play = true)
-                                        rtf = r.rtf; genMs = r.elapsedMs; audioSec = r.audioSec
+                                        val r = vm.benchmark(text, v.key, play = false)
+                                        rtf = r.rtf; genMs = r.elapsedMs; audioSec = r.audioSec; lastPcm = r.pcm; lastVoice = v.name
                                     } catch (e: Exception) {
                                         vm.showMessage(e.message ?: vm.getMessage(R.string.error_unknown))
                                     } finally {
@@ -147,6 +165,14 @@ fun BenchmarkScreen(vm: MainViewModel) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedAppButton(stringResource(R.string.bench_play), icon = Icons.Default.PlayArrow, enabled = lastPcm != null, onClick = { lastPcm?.let(vm.audition::play) }, modifier = Modifier.weight(1f))
+                            OutlinedAppButton(
+                                stringResource(R.string.bench_save), icon = AppIcons.Download, enabled = lastPcm != null && !running,
+                                onClick = { if (vm.needsSavePermission()) savePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else save() },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
 

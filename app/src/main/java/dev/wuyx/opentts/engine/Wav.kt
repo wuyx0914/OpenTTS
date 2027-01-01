@@ -16,8 +16,11 @@ object Wav {
         return out.array()
     }
 
+    /** RIFF/WAVE signature check on the leading bytes, so a video-sized file need not be read whole to be told apart. */
+    fun isWav(bytes: ByteArray): Boolean = bytes.size >= 12 && tag(bytes, 0) == "RIFF" && tag(bytes, 8) == "WAVE"
+
     fun decode(bytes: ByteArray): Pcm? {
-        if (bytes.size < 44 || tag(bytes, 0) != "RIFF" || tag(bytes, 8) != "WAVE") return null
+        if (bytes.size < 44 || !isWav(bytes)) return null
         val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         var pos = 12
         var channels = 1

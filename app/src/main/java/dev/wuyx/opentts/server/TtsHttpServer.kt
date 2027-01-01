@@ -229,9 +229,10 @@ class TtsHttpServer(port: Int, private val synth: Synthesizer, private val store
         }.toString()
     }
 
-    /** "pocket" / "standard" (case-insensitive) → mode; anything else → null (use the app setting). */
+    /** "standard" / "zipvoice", "pocket" or "pokka" (case-insensitive) → mode; anything else → null (use the app setting). */
     private fun engineParam(value: String?): dev.wuyx.opentts.engine.EngineMode? = when (value?.trim()?.lowercase()) {
-        "pocket", "pokka" -> dev.wuyx.opentts.engine.EngineMode.POCKET
+        "pocket" -> dev.wuyx.opentts.engine.EngineMode.POCKET
+        "pokka" -> dev.wuyx.opentts.engine.EngineMode.POKKA
         "standard", "zipvoice" -> dev.wuyx.opentts.engine.EngineMode.STANDARD
         else -> null
     }

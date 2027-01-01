@@ -3,8 +3,8 @@ package dev.wuyx.opentts.engine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Mono 16-bit PCM audio. */
-class Pcm(val samples: ShortArray, val sampleRate: Int)
+/** Mono 16-bit PCM audio. [truncated]: decoded from a video container that was cut off at [AudioDecoder.VIDEO_MAX_SECONDS]. */
+class Pcm(val samples: ShortArray, val sampleRate: Int, val truncated: Boolean = false)
 
 /** One synthesis result: decoded PCM plus its WAV encoding (the only format the on-device engine produces). */
 /** [genMs] = pure engine time (no pauses), for the RTF toast. */

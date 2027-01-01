@@ -14,9 +14,7 @@ class ReferenceProcessor(private val decoder: AudioDecoder) {
     }
 
     fun process(file: File, trimStart: Float, trimEnd: Float, noise: NoiseLevel, silenceTrim: Boolean, out: File): Result {
-        val bytes = file.readBytes()
-        val decoded = Wav.decode(bytes) ?: decoder.decodeCompressed(bytes, guessMime(file.name))
-            ?: throw TtsException("不支持或已损坏的音频文件", 400)
+        val decoded = decode(file) ?: throw TtsException("不支持或已损坏的音视频文件", 400)
         val rate = decoded.sampleRate
         val total = decoded.samples.size.toFloat() / rate
         val end = if (trimEnd > trimStart) trimEnd else total
@@ -36,18 +34,21 @@ class ReferenceProcessor(private val decoder: AudioDecoder) {
 
     fun load(file: File): Pcm? = Wav.decode(file.readBytes())
 
-    /** Decodes a file to mono float samples (for waveform display and preview playback). */
-    fun decode(file: File): Pcm? {
-        val bytes = file.readBytes()
-        return Wav.decode(bytes) ?: decoder.decodeCompressed(bytes, guessMime(file.name))
+    /** Decodes a file to mono samples (waveform display, preview playback, re-processing). WAV goes through the pure-Kotlin reader, any other container through MediaCodec from disk. */
+    fun decode(file: File): Pcm? =
+        if (isWav(file)) Wav.decode(file.readBytes()) else decoder.decodeFile(file.absolutePath, file.name)
+
+    /** Stores a picked clip as the profile's `original.wav`: WAV as-is, any other container decoded once, so a video keeps only its audio track. */
+    fun import(source: File, dir: File): Pair<File, Pcm>? {
+        val pcm = decode(source) ?: return null
+        val target = File(dir, "original.wav")
+        target.writeBytes(Wav.encode(pcm))
+        return target to pcm
     }
 
-    private fun guessMime(name: String): String {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return when (ext) {
-            "mp3" -> "audio/mpeg"; "m4a", "aac" -> "audio/mp4"; "flac" -> "audio/flac"
-            "ogg", "opus" -> "audio/ogg"; "amr" -> "audio/amr"; else -> "audio/*"
-        }
+    private fun isWav(file: File): Boolean {
+        val head = ByteArray(12)
+        return file.inputStream().use { it.read(head) } == 12 && Wav.isWav(head)
     }
 
     companion object {

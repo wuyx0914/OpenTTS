@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import dev.wuyx.opentts.R
 import dev.wuyx.opentts.data.NoiseLevel
 import dev.wuyx.opentts.data.VoiceProfile
+import dev.wuyx.opentts.engine.AudioDecoder
 import dev.wuyx.opentts.engine.Pcm
 import dev.wuyx.opentts.engine.ReferenceProcessor
 import dev.wuyx.opentts.ui.MainViewModel
@@ -126,6 +127,7 @@ fun VoiceEditScreen(vm: MainViewModel, id: String, onDone: () -> Unit) {
         if (pcm.samples.size.toFloat() / pcm.sampleRate > ReferenceProcessor.MAX_SECONDS) {
             vm.showMessage(ctx.getString(R.string.edit_too_long, ReferenceProcessor.MAX_SECONDS.toInt()))
         }
+        if (pcm.truncated) vm.showMessage(ctx.getString(R.string.edit_video_truncated, AudioDecoder.VIDEO_MAX_SECONDS.toInt()))
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -160,7 +162,7 @@ fun VoiceEditScreen(vm: MainViewModel, id: String, onDone: () -> Unit) {
             SectionLabel(stringResource(R.string.edit_section_audio))
             Panel {
                 Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SourceTile(AppIcons.Folder, stringResource(R.string.edit_select_file), Modifier.weight(1f), onClick = { picker.launch(arrayOf("audio/*")) })
+                    SourceTile(AppIcons.Folder, stringResource(R.string.edit_select_file), Modifier.weight(1f), onClick = { picker.launch(arrayOf("audio/*", "video/*")) })
                     SourceTile(AppIcons.Mic, stringResource(R.string.edit_record), Modifier.weight(1f), onClick = { micPermission.launch(Manifest.permission.RECORD_AUDIO) })
                 }
                 if (src == null || decoded == null || rate == null) {

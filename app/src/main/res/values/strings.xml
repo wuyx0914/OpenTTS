@@ -64,7 +64,7 @@
     <string name="edit_title_edit">编辑音色</string>
     <string name="edit_subtitle">提取真实人声特征，构建本地音色模型。</string>
     <string name="edit_section_audio">1. 提供参考音频</string>
-    <string name="edit_section_audio_body">支持长音频导入与裁剪。参考音频最长 10 秒（建议 3–6 秒以获得最快合成），最好是一段干净连贯的短语。音频会自动归一化。</string>
+    <string name="edit_section_audio_body">支持音频或视频文件（视频只提取音轨）与波形裁剪。参考音频最长 10 秒（建议 3–6 秒以获得最快合成），最好是一段干净连贯的短语。音频会自动归一化。</string>
     <string name="edit_select_file">选择文件</string>
     <string name="edit_record">录音</string>
     <string name="edit_audio_ready">音频就绪：%1$s</string>
@@ -109,7 +109,8 @@
     <string name="edit_record_permission">需要麦克风权限才能录音。</string>
     <string name="edit_recording">录音中</string>
     <string name="edit_too_long">参考音频不能超过 %1$d 秒，请先裁剪。</string>
-    <string name="edit_processing_failed">无法读取该音频文件。</string>
+    <string name="edit_processing_failed">无法读取该文件：不是可解码的音频或视频，或没有音轨。</string>
+    <string name="edit_video_truncated">视频较长，只提取了前 %1$d 分钟的音轨。</string>
     <string name="io_title">音色包</string>
     <string name="io_voice_pack">导出或导入音色包</string>
     <string name="io_voice_pack_body">把全部音色（含参考音频）打成一个压缩包，或从音色包导入。</string>
@@ -226,7 +227,8 @@
     <string name="bench_text_label">自定义测试文本</string>
     <string name="bench_samples">样句</string>
     <string name="bench_clear">清空</string>
-    <string name="bench_run">合成并播放</string>
+    <string name="bench_run">合成</string>
+    <string name="bench_play">播放</string>
     <string name="bench_logs">实时推理日志</string>
     <string name="bench_verdict_good">设备性能充足：每秒语音的生成时间不到一秒，可以流畅使用。</string>
     <string name="bench_verdict_bad">设备性能较弱：生成比播放慢。建议把音色的精度步数调低一些。</string>
@@ -279,6 +281,10 @@
     <string name="home_default_state">默认音色</string>
     <string name="bench_setup">测试设置</string>
     <string name="bench_samples_none">选择一段样句</string>
+    <string name="bench_save">保存</string>
+    <string name="bench_saved">已保存到 %1$s</string>
+    <string name="bench_save_failed">保存失败：%1$s</string>
+    <string name="bench_save_permission">需要存储权限才能保存到下载目录。</string>
     <string name="rules_empty_title">还没有规则</string>
     <string name="rules_empty_body">添加一条「正则 = 替换」规则，合成前会按顺序替换文本。</string>
     <string name="rules_search_no_result">没有匹配的规则</string>
